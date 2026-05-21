@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BabySave Editor</title>
+<style>
+* { box-sizing: border-box; }
+body { font-family: monospace; margin: 0; padding: 20px; background: #1a1a2e; color: #e0e0e0; }
+h1 { color: #7eb8f7; margin-bottom: 4px; }
+.subtitle { color: #888; margin-bottom: 24px; font-size: 0.9em; }
+
+.save-locations {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  background: #0f1729;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+}
+.save-locations h2 {
+  margin: 0 0 8px;
+  color: #7eb8f7;
+  font-size: 1em;
+}
+.save-locations p {
+  margin: 8px 0 4px;
+  color: #99a;
+  font-size: 0.85em;
+}
+.save-locations code {
+  display: block;
+  padding: 8px;
+  background: #16213e;
+  color: #d8e6ff;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#drop-zone {
+  border: 2px dashed #555;
+  border-radius: 8px;
+  padding: 60px 40px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #16213e;
+}
+#drop-zone:hover, #drop-zone.drag-over { border-color: #7eb8f7; background: #1e2a4a; }
+#drop-zone p { margin: 8px 0; color: #aaa; }
+#file-input { display: none; }
+
+.btn {
+  padding: 7px 16px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 0.9em;
+  font-weight: bold;
+}
+.btn-primary { background: #7eb8f7; color: #1a1a2e; }
+.btn-danger  { background: #c0504d; color: #fff; }
+.btn-secondary { background: #3a3a5a; color: #ccc; }
+.btn:hover { opacity: 0.85; }
+
+#editor { display: none; }
+
+.file-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #16213e;
+  border-radius: 6px;
+  flex-wrap: wrap;
+}
+.file-name { font-size: 1.1em; color: #7eb8f7; }
+.file-meta { color: #888; font-size: 0.82em; }
+.backup-notice { color: #7fc87f; font-size: 0.82em; }
+.header-actions { margin-left: auto; display: flex; gap: 8px; }
+
+.toolbar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+
+.field-section {
+  margin-bottom: 6px;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.field-header {
+  padding: 9px 12px;
+  background: #16213e;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+}
+.field-header:hover { background: #1c2a50; }
+.field-index { color: #555; font-size: 0.8em; min-width: 32px; }
+.field-label { color: #7eb8f7; flex: 1; }
+.field-preview { color: #888; font-size: 0.8em; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-toggle { color: #555; font-size: 0.8em; min-width: 12px; }
+.field-body { padding: 14px 16px; background: #0f1729; display: none; }
+.field-body.open { display: block; }
+
+.field-desc { color: #668; font-size: 0.8em; margin-bottom: 10px; font-style: italic; }
+
+label { display: block; margin-bottom: 3px; color: #99a; font-size: 0.82em; }
+input[type=number], input[type=text], textarea, select {
+  background: #1e2a4a;
+  border: 1px solid #3a3a5a;
+  color: #e0e0e0;
+  padding: 5px 9px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 0.9em;
+}
+input[type=number], input[type=text] { min-width: 120px; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: #7eb8f7; }
+input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; vertical-align: middle; }
+
+.coord-group { display: flex; gap: 16px; flex-wrap: wrap; }
+.coord-item { display: flex; flex-direction: column; gap: 3px; }
+
+.playtime-display { color: #aab; font-size: 0.85em; margin-top: 4px; }
+
+.json-area { width: 100%; height: 180px; resize: vertical; font-size: 0.8em; line-height: 1.5; }
+.json-apply { margin-top: 6px; }
+.json-error { color: #e07070; font-size: 0.82em; margin-top: 4px; min-height: 1.2em; }
+
+.array-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+.array-table th { text-align: left; color: #668; font-weight: normal; padding: 3px 6px; border-bottom: 1px solid #2a2a4a; }
+.array-table td { padding: 4px 6px; border-bottom: 1px solid #1e2a3a; }
+.array-table tr:hover td { background: #131d33; }
+.array-table input { width: 100%; min-width: 60px; }
+
+.dict-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+.dict-table th { text-align: left; color: #668; font-weight: normal; padding: 3px 6px; border-bottom: 1px solid #2a2a4a; }
+.dict-table td { padding: 4px 6px; border-bottom: 1px solid #1e2a3a; vertical-align: middle; }
+.dict-table tr:hover td { background: #131d33; }
+.dict-table input { min-width: 80px; }
+.dict-key { color: #b0c4de; }
+.dict-key-actions { display: flex; align-items: center; gap: 8px; }
+.dict-key-actions .btn { padding: 3px 8px; font-size: 0.8em; white-space: nowrap; }
+.dict-val-bool { display: flex; align-items: center; gap: 6px; }
+
+.backups-section {
+  margin-top: 20px;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.backups-header {
+  padding: 9px 12px;
+  background: #16213e;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+.backups-header:hover { background: #1c2a50; }
+.backups-body { padding: 14px; background: #0f1729; display: none; }
+.backups-body.open { display: block; }
+.backup-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #1e2a3a;
+}
+.backup-item:last-child { border-bottom: none; }
+.backup-info { flex: 1; }
+.backup-filename { color: #7eb8f7; }
+.backup-meta { color: #668; font-size: 0.8em; margin-top: 2px; }
+
+#status {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  padding: 9px 18px;
+  border-radius: 6px;
+  font-size: 0.85em;
+  display: none;
+  z-index: 100;
+  pointer-events: none;
+}
+#status.success { background: #1e4d1e; color: #7fc87f; display: block; }
+#status.error   { background: #4d1e1e; color: #e07070; display: block; }
+</style>
+</head>
+<body>
+
+<h1>BabySave Editor</h1>
+<p class="subtitle">Save file editor for Babysteps</p>
+
+<section class="save-locations" aria-labelledby="save-locations-title">
+  <h2 id="save-locations-title">Where to find your savestates</h2>
+  <p>Linux / Steam Proton</p>
+  <code>$HOME/.steam/steamapps/compatdata/1281040/pfx/drive_c/users/steamuser/AppData/LocalLow/DefaultCompany/Babysteps/#/save/</code>
+  <p>Windows</p>
+  <code>C:\Users\%USERNAME%\AppData\LocalLow\DefaultCompany\BabySteps\#\save</code>
+  <p># is the numbered save profile folder.</p>
+</section>
+
+<div id="drop-zone">
+  <p style="font-size:1.1em">Drop a .sav file here</p>
+  <p style="color:#555">— or —</p>
+  <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">Choose File</button>
+  <input type="file" id="file-input" accept=".sav">
+</div>
+
+<div id="editor">
+  <div class="file-header">
+    <div>
+      <div class="file-name" id="file-name-display"></div>
+      <div class="file-meta" id="file-meta-display"></div>
+    </div>
+    <div class="backup-notice" id="backup-notice"></div>
+    <div class="header-actions">
+      <button class="btn btn-secondary" onclick="loadNewFile()">Load Different File</button>
+      <button class="btn btn-primary" onclick="downloadSave()">Download Modified Save</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn btn-secondary" onclick="expandAll()">Expand All</button>
+    <button class="btn btn-secondary" onclick="collapseAll()">Collapse All</button>
+  </div>
+
+  <div id="fields-container"></div>
+</div>
+
+<div class="backups-section" id="backups-section">
+  <div class="backups-header" onclick="toggleBackups()">
+    <span>Browser Storage Backups</span>
+    <span id="backups-toggle">▶</span>
+  </div>
+  <div class="backups-body" id="backups-body">
+    <div id="backups-list"></div>
+  </div>
+</div>
+
+<div id="status"></div>
+
+<script>
+// ==================== BINARY PARSER ====================
+// Format is a subset of MessagePack. Key types:
+//   0x00-0x7F  positive fixint (value = key)
+//   0x80-0x8F  fixmap  (N = key-0x80 key/value pairs)
+//   0x90-0x9F  fixarray (N = key-0x90 items)
+//   0xA0-0xBF  fixstr  (len = key-0xA0)
+//   0xC2/0xC3  false/true
+//   0xCA       float32 big-endian
+//   0xCB       float64 big-endian
+//   0xCC       uint8
+//   0xCD       uint16 big-endian
+//   0xCE       uint32 big-endian
+//   0xDC       array16  (count = next 2 bytes BE)
+//   0xDE       map16    (count = next 2 bytes BE)
+
+function readItem(bytes, state) {
+  if (state.pos >= bytes.length) throw new Error('Unexpected end of data at pos ' + state.pos);
+  const key = bytes[state.pos];
+
+  if (key <= 0x7F) { state.pos++; return { type: 'int', value: key }; }
+
+  if (key >= 0x80 && key <= 0x8F) {
+    state.pos++;
+    return readDict(bytes, state, key - 0x80);
+  }
+  if (key >= 0x90 && key <= 0x9F) {
+    state.pos++;
+    return readArray(bytes, state, key - 0x90);
+  }
+  if (key >= 0xA0 && key <= 0xBF) {
+    const len = key - 0xA0;
+    state.pos++;
+    const str = utf8Decode(bytes, state.pos, len);
+    state.pos += len;
+    return { type: 'string', value: str };
+  }
+  if (key === 0xC2) { state.pos++; return { type: 'bool', value: false }; }
+  if (key === 0xC3) { state.pos++; return { type: 'bool', value: true }; }
+  if (key === 0xCA) {
+    state.pos++;
+    const v = new DataView(bytes.buffer, bytes.byteOffset + state.pos, 4).getFloat32(0, false);
+    state.pos += 4;
+    return { type: 'float', value: v };
+  }
+  if (key === 0xCB) {
+    state.pos++;
+    const v = new DataView(bytes.buffer, bytes.byteOffset + state.pos, 8).getFloat64(0, false);
+    state.pos += 8;
+    return { type: 'double', value: v };
+  }
+  if (key === 0xCC) { state.pos++; return { type: 'int', value: bytes[state.pos++] }; }
+  if (key === 0xCD) {
+    state.pos++;
+    const v = new DataView(bytes.buffer, bytes.byteOffset + state.pos, 2).getUint16(0, false);
+    state.pos += 2;
+    return { type: 'int', value: v };
+  }
+  if (key === 0xCE) {
+    state.pos++;
+    const v = new DataView(bytes.buffer, bytes.byteOffset + state.pos, 4).getUint32(0, false);
+    state.pos += 4;
+    return { type: 'int', value: v };
+  }
+  if (key === 0xDC) {
+    state.pos++;
+    const n = new DataView(bytes.buffer, bytes.byteOffset + state.pos, 2).getUint16(0, false);
+    state.pos += 2;
+    return readArray(bytes, state, n);
+  }
+  if (key === 0xDE) {
+    state.pos++;
+    const n = new DataView(bytes.buffer, bytes.byteOffset + state.pos, 2).getUint16(0, false);
+    state.pos += 2;
+    return readDict(bytes, state, n);
+  }
+
+  state.pos++;
+  return { type: 'unknown', value: `byte 0x${key.toString(16).padStart(2, '0')}` };
+}
+
+function readArray(bytes, state, n) {
+  const items = [];
+  for (let i = 0; i < n; i++) items.push(readItem(bytes, state));
+  return { type: 'array', items };
+}
+
+function readDict(bytes, state, n) {
+  const entries = [];
+  for (let i = 0; i < n; i++) {
+    const k = readItem(bytes, state);
+    const v = readItem(bytes, state);
+    entries.push({ key: k, value: v });
+  }
+  return { type: 'dict', entries };
+}
+
+function utf8Decode(bytes, offset, len) {
+  return new TextDecoder().decode(bytes.slice(offset, offset + len));
+}
+
+// ==================== BINARY ENCODER ====================
+
+function encodeNode(node) {
+  const { type } = node;
+
+  if (type === 'int') {
+    const v = node.value >>> 0; // treat as unsigned
+    if (v <= 0x7F) return u8([v]);
+    if (v <= 0xFF) return u8([0xCC, v]);
+    if (v <= 0xFFFF) { const b = u8([0xCD, 0, 0]); dv(b).setUint16(1, v, false); return b; }
+    const b = u8([0xCE, 0, 0, 0, 0]); dv(b).setUint32(1, v, false); return b;
+  }
+  if (type === 'float') {
+    const b = u8([0xCA, 0, 0, 0, 0]); dv(b).setFloat32(1, node.value, false); return b;
+  }
+  if (type === 'double') {
+    const b = u8([0xCB, 0, 0, 0, 0, 0, 0, 0, 0]); dv(b).setFloat64(1, node.value, false); return b;
+  }
+  if (type === 'bool') return u8([node.value ? 0xC3 : 0xC2]);
+  if (type === 'string') {
+    const enc = new TextEncoder().encode(node.value);
+    const b = u8(1 + enc.length);
+    b[0] = 0xA0 + enc.length;
+    b.set(enc, 1);
+    return b;
+  }
+  if (type === 'array') {
+    const n = node.items.length;
+    let hdr;
+    if (n <= 15) { hdr = u8([0x90 + n]); }
+    else { hdr = u8([0xDC, 0, 0]); dv(hdr).setUint16(1, n, false); }
+    return concat([hdr, ...node.items.map(encodeNode)]);
+  }
+  if (type === 'dict') {
+    const n = node.entries.length;
+    let hdr;
+    if (n <= 15) { hdr = u8([0x80 + n]); }
+    else { hdr = u8([0xDE, 0, 0]); dv(hdr).setUint16(1, n, false); }
+    const parts = [hdr];
+    for (const { key, value } of node.entries) {
+      parts.push(encodeNode(key));
+      parts.push(encodeNode(value));
+    }
+    return concat(parts);
+  }
+  if (type === 'unknown') {
+    const m = node.value.match(/^byte 0x([0-9a-fA-F]+)$/);
+    if (m) return u8([parseInt(m[1], 16)]);
+  }
+  return u8([]);
+}
+
+function u8(src) {
+  if (typeof src === 'number') return new Uint8Array(src);
+  return new Uint8Array(src);
+}
+function dv(arr) { return new DataView(arr.buffer, arr.byteOffset); }
+function concat(arrays) {
+  const total = arrays.reduce((s, a) => s + a.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const a of arrays) { out.set(a, off); off += a.length; }
+  return out;
+}
+
+// ==================== JSON <-> NODE CONVERSION ====================
+
+function nodeToJSON(node) {
+  if (!node) return null;
+  switch (node.type) {
+    case 'int': case 'float': case 'double': return node.value;
+    case 'bool':   return node.value;
+    case 'string': return node.value;
+    case 'unknown': return node.value;
+    case 'array':  return node.items.map(nodeToJSON);
+    case 'dict': {
+      const obj = {};
+      for (const { key, value } of node.entries) obj[nodeToJSON(key)] = nodeToJSON(value);
+      return obj;
+    }
+  }
+  return null;
+}
+
+function jsonToNode(val, original) {
+  if (typeof val === 'boolean') return { type: 'bool', value: val };
+  if (typeof val === 'number') {
+    if (original?.type === 'float')  return { type: 'float',  value: val };
+    if (original?.type === 'double') return { type: 'double', value: val };
+    return { type: Number.isInteger(val) ? 'int' : 'float', value: val };
+  }
+  if (typeof val === 'string') {
+    if (/^byte 0x[0-9a-fA-F]+$/.test(val)) return { type: 'unknown', value: val };
+    return { type: 'string', value: val };
+  }
+  if (Array.isArray(val)) {
+    const origItems = original?.items || [];
+    return { type: 'array', items: val.map((v, i) => jsonToNode(v, origItems[i])) };
+  }
+  if (val && typeof val === 'object') {
+    const origEntries = original?.entries || [];
+    const entries = Object.entries(val).map(([k, v], i) => {
+      const origEntry = origEntries[i];
+      const numKey = Number(k);
+      const keyNode = origEntry ? origEntry.key
+        : (!isNaN(numKey) ? { type: 'int', value: numKey } : { type: 'string', value: k });
+      return { key: keyNode, value: jsonToNode(v, origEntry?.value) };
+    });
+    return { type: 'dict', entries };
+  }
+  return { type: 'unknown', value: String(val) };
+}
+
+// ==================== FIELD METADATA ====================
+
+const FIELDS = [
+  { label: 'Event/Item Unlock Flags', desc: 'Array of flag names (strings) for events and items that have been activated, in order' },
+  { label: 'Chapter Number', desc: '0 = Poison Swamp → 9 = Complete' },
+  { label: 'Unknown Byte', desc: 'Appears to be ignored by the game' },
+  { label: 'Player Coordinates', desc: 'X/Y/Z in ~meters. X: + east (0–512, wraps), Y: + up, Z: + north' },
+  { label: 'Looking Direction', desc: 'Nate\'s XZ angle (horizontal facing direction)' },
+  { label: 'Daytime Progress', desc: '0.0 = morning, 1.0 = night' },
+  { label: 'Unknown Structure', desc: 'Possibly lantern-related' },
+  { label: 'Cutscenes Skipped', desc: 'Total number of cutscenes skipped' },
+  { label: 'Unknown Boolean', desc: '' },
+  { label: 'Seconds Played', desc: 'Total playtime in seconds' },
+  { label: 'Unknown Byte (10)', desc: '' },
+  { label: 'Unknown Byte (11)', desc: '' },
+  { label: 'Unknown Integer (12)', desc: '' },
+  { label: 'Movable Items — Position & Rotation', desc: 'Dict: item name → [X, Y, Z, qX, qY, qZ, qW] (position + quaternion)' },
+  { label: 'Movable Items — Carried Flags', desc: 'Dict: item name → bool (true = being carried)' },
+  { label: 'Unknown Dict (15)', desc: '' },
+  { label: 'Unknown Byte (16)', desc: 'Appears to be ignored by the game' },
+  { label: 'Item-Specific Data', desc: 'E.g., MeltPercent for IceTrophy' },
+  { label: 'Item-Specific Data 2', desc: 'E.g., IceTrophiesGotten (# of ice creams received)' },
+  { label: 'Nate\'s Balance', desc: 'false = stable, true = falling' },
+  { label: 'Nate\'s Velocity', desc: 'XYZ velocity vector (game may normalize this)' },
+  { label: 'Unknown Integer (21)', desc: 'Appears to correlate with chapter number' },
+  { label: 'Audio Counters', desc: 'Audio-related counters' },
+  { label: 'Audio Timestamps', desc: 'Audio-related timestamps' },
+  { label: 'Steps Taken', desc: 'Total number of steps taken' },
+];
+
+// ==================== NODE PREVIEW ====================
+
+function nodePreview(node, maxLen = 60) {
+  if (!node) return '';
+  switch (node.type) {
+    case 'int':    return String(node.value);
+    case 'float':
+    case 'double': return node.value.toFixed(3);
+    case 'bool':   return node.value ? 'true' : 'false';
+    case 'string': return JSON.stringify(node.value);
+    case 'unknown': return node.value;
+    case 'array': {
+      const s = '[' + node.items.map(n => nodePreview(n, 10)).join(', ') + ']';
+      return s.length > maxLen ? s.slice(0, maxLen) + '…' : s;
+    }
+    case 'dict': {
+      if (node.entries.length === 0) return '{}';
+      const s = '{' + node.entries.map(e => `${nodePreview(e.key, 8)}: ${nodePreview(e.value, 10)}`).join(', ') + '}';
+      return s.length > maxLen ? s.slice(0, maxLen) + '…' : s;
+    }
+  }
+  return '';
+}
+
+// ==================== FIELD EDITORS ====================
+
+function makeInput(type, value, onchange, attrs = {}) {
+  const el = document.createElement('input');
+  el.type = type;
+  if (type === 'number') { el.step = 'any'; }
+  el.value = value;
+  Object.assign(el, attrs);
+  el.oninput = () => onchange(el);
+  return el;
+}
+
+function renderScalarEditor(node, container, onPreviewUpdate) {
+  if (node.type === 'bool') {
+    const label = document.createElement('label');
+    label.style.display = 'flex';
+    label.style.alignItems = 'center';
+    label.style.gap = '8px';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = node.value;
+    const span = document.createElement('span');
+    span.textContent = node.value ? 'true' : 'false';
+    cb.onchange = () => {
+      node.value = cb.checked;
+      span.textContent = cb.checked ? 'true' : 'false';
+      onPreviewUpdate();
+    };
+    label.appendChild(cb);
+    label.appendChild(span);
+    container.appendChild(label);
+    return;
+  }
+  if (node.type === 'int') {
+    const inp = makeInput('number', node.value, el => { node.value = parseInt(el.value) || 0; onPreviewUpdate(); });
+    inp.step = '1';
+    container.appendChild(inp);
+    return;
+  }
+  if (node.type === 'float' || node.type === 'double') {
+    const inp = makeInput('number', node.value, el => { node.value = parseFloat(el.value) || 0; onPreviewUpdate(); });
+    container.appendChild(inp);
+    return;
+  }
+  if (node.type === 'string') {
+    const inp = makeInput('text', node.value, el => { node.value = el.value; onPreviewUpdate(); });
+    inp.style.width = '100%';
+    container.appendChild(inp);
+    return;
+  }
+  if (node.type === 'unknown') {
+    const span = document.createElement('span');
+    span.style.color = '#668';
+    span.textContent = node.value;
+    container.appendChild(span);
+    return;
+  }
+}
+
+function renderJSONEditor(node, container, onPreviewUpdate) {
+  const ta = document.createElement('textarea');
+  ta.className = 'json-area';
+  ta.value = JSON.stringify(nodeToJSON(node), null, 2);
+  const btn = document.createElement('button');
+  btn.className = 'btn btn-primary json-apply';
+  btn.textContent = 'Apply Changes';
+  const err = document.createElement('div');
+  err.className = 'json-error';
+  btn.onclick = () => {
+    err.textContent = '';
+    try {
+      const parsed = JSON.parse(ta.value);
+      const newNode = jsonToNode(parsed, node);
+      Object.assign(node, newNode);
+      onPreviewUpdate();
+      showStatus('Applied', 'success');
+    } catch(e) {
+      err.textContent = 'JSON error: ' + e.message;
+    }
+  };
+  container.appendChild(ta);
+  container.appendChild(btn);
+  container.appendChild(err);
+}
+
+function renderCoordEditor(node, container, onPreviewUpdate, axisLabels) {
+  if (node.type !== 'array' || node.items.length < axisLabels.length) {
+    renderJSONEditor(node, container, onPreviewUpdate);
+    return;
+  }
+  const group = document.createElement('div');
+  group.className = 'coord-group';
+  axisLabels.forEach((lbl, i) => {
+    const item = node.items[i];
+    if (!item || (item.type !== 'float' && item.type !== 'double' && item.type !== 'int')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'coord-item';
+    const label = document.createElement('label');
+    label.textContent = lbl;
+    const inp = makeInput('number', item.value, el => {
+      item.value = parseFloat(el.value) || 0;
+      onPreviewUpdate();
+    });
+    wrap.appendChild(label);
+    wrap.appendChild(inp);
+    group.appendChild(wrap);
+  });
+  container.appendChild(group);
+}
+
+function renderSecondsEditor(node, container, onPreviewUpdate) {
+  const inp = makeInput('number', node.value, el => {
+    node.value = parseInt(el.value) || 0;
+    update();
+    onPreviewUpdate();
+  });
+  inp.step = '1';
+  inp.style.minWidth = '140px';
+  const display = document.createElement('div');
+  display.className = 'playtime-display';
+  function update() {
+    const s = node.value;
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    display.textContent = `${h}h ${m}m ${sec}s`;
+  }
+  update();
+  container.appendChild(inp);
+  container.appendChild(display);
+}
+
+function renderCarriedFlagsEditor(node, container, onPreviewUpdate) {
+  if (node.type !== 'dict' || node.entries.length === 0) {
+    renderJSONEditor(node, container, onPreviewUpdate);
+    return;
+  }
+  const table = document.createElement('table');
+  table.className = 'dict-table';
+  table.innerHTML = '<thead><tr><th>Item</th><th>Carried</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+  for (const entry of node.entries) {
+    const tr = document.createElement('tr');
+    const tdKey = document.createElement('td');
+    tdKey.className = 'dict-key';
+    tdKey.textContent = nodePreview(entry.key);
+    const tdVal = document.createElement('td');
+    if (entry.value.type === 'bool') {
+      const wrap = document.createElement('div');
+      wrap.className = 'dict-val-bool';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = entry.value.value;
+      const lbl = document.createElement('span');
+      lbl.style.color = '#99a';
+      lbl.textContent = entry.value.value ? 'yes' : 'no';
+      cb.onchange = () => {
+        entry.value.value = cb.checked;
+        lbl.textContent = cb.checked ? 'yes' : 'no';
+        onPreviewUpdate();
+      };
+      wrap.appendChild(cb);
+      wrap.appendChild(lbl);
+      tdVal.appendChild(wrap);
+    } else {
+      tdVal.textContent = nodePreview(entry.value);
+    }
+    tr.appendChild(tdKey);
+    tr.appendChild(tdVal);
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  container.appendChild(table);
+}
+
+function renderMovableItemsEditor(node, container, onPreviewUpdate) {
+  if (node.type !== 'dict' || node.entries.length === 0) {
+    renderJSONEditor(node, container, onPreviewUpdate);
+    return;
+  }
+  const table = document.createElement('table');
+  table.className = 'dict-table';
+  table.innerHTML = '<thead><tr><th>Item</th><th>X</th><th>Y</th><th>Z</th><th>qX</th><th>qY</th><th>qZ</th><th>qW</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+  for (const entry of node.entries) {
+    const tr = document.createElement('tr');
+    const tdKey = document.createElement('td');
+    tdKey.className = 'dict-key';
+    const keyActions = document.createElement('div');
+    keyActions.className = 'dict-key-actions';
+    const keyName = document.createElement('span');
+    keyName.textContent = nodePreview(entry.key);
+    keyActions.appendChild(keyName);
+    tdKey.appendChild(keyActions);
+    tr.appendChild(tdKey);
+    const val = entry.value;
+    if (val.type === 'array') {
+      // First element may be a nested array [pos, rot], or flat 7 floats
+      let floats = val.items;
+      if (floats.length === 2 && floats[0].type === 'array') {
+        floats = [...floats[0].items, ...floats[1].items];
+      }
+      const xyzInputs = [];
+      for (let i = 0; i < 7; i++) {
+        const td = document.createElement('td');
+        if (floats[i] && (floats[i].type === 'float' || floats[i].type === 'double' || floats[i].type === 'int')) {
+          const inp = makeInput('number', floats[i].value, el => {
+            floats[i].value = parseFloat(el.value) || 0;
+            onPreviewUpdate();
+          });
+          inp.style.minWidth = '70px';
+          td.appendChild(inp);
+          if (i < 3) xyzInputs.push({ inp, floatNode: floats[i] });
+        } else {
+          td.textContent = floats[i] ? nodePreview(floats[i]) : '—';
+          if (i < 3) xyzInputs.push(null);
+        }
+        tr.appendChild(td);
+      }
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-secondary';
+      btn.textContent = '→ Player';
+      btn.title = 'Set X, Y, Z to the player\'s current position (field 3)';
+      btn.onclick = () => {
+        const coordNode = currentNode?.items?.[3];
+        if (!coordNode || coordNode.type !== 'array' || coordNode.items.length < 3) {
+          showStatus('Player coordinates not available', 'error');
+          return;
+        }
+        for (let axis = 0; axis < 3; axis++) {
+          if (xyzInputs[axis]) {
+            const pval = coordNode.items[axis].value;
+            xyzInputs[axis].floatNode.value = pval;
+            xyzInputs[axis].inp.value = pval;
+          }
+        }
+        onPreviewUpdate();
+        showStatus(`Moved ${nodePreview(entry.key)} to player position`, 'success');
+      };
+      keyActions.appendChild(btn);
+    } else {
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.textContent = nodePreview(val);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  container.appendChild(table);
+}
+
+function renderChapterEditor(node, container, onPreviewUpdate) {
+  const inp = makeInput('number', node.value, el => {
+    node.value = Math.max(0, Math.min(9, parseInt(el.value) || 0));
+    el.value = node.value;
+    label.textContent = chapterName(node.value);
+    onPreviewUpdate();
+  });
+  inp.min = 0; inp.max = 9; inp.step = '1';
+  const label = document.createElement('div');
+  label.style.cssText = 'color: #99a; font-size: 0.85em; margin-top: 5px;';
+  label.textContent = chapterName(node.value);
+  container.appendChild(inp);
+  container.appendChild(label);
+}
+
+function chapterName(n) {
+  const names = ['Poison Swamp','Chapter 1','Chapter 2','Chapter 3','Chapter 4','Chapter 5','Chapter 6','Chapter 7','Chapter 8','Complete'];
+  return names[n] || `Chapter ${n}`;
+}
+
+// ==================== RENDER FIELD NODE ====================
+
+function renderFieldNode(node, index, editorDiv, onPreviewUpdate) {
+  editorDiv.innerHTML = '';
+
+  switch (index) {
+    case 1:
+      renderChapterEditor(node, editorDiv, onPreviewUpdate);
+      break;
+    case 3:
+      renderCoordEditor(node, editorDiv, onPreviewUpdate, ['X (east)', 'Y (up)', 'Z (north)']);
+      break;
+    case 4:
+    case 5:
+      renderScalarEditor(node, editorDiv, onPreviewUpdate);
+      break;
+    case 9:
+      renderSecondsEditor(node, editorDiv, onPreviewUpdate);
+      break;
+    case 13:
+      renderMovableItemsEditor(node, editorDiv, onPreviewUpdate);
+      break;
+    case 14:
+      renderCarriedFlagsEditor(node, editorDiv, onPreviewUpdate);
+      break;
+    case 19:
+      renderScalarEditor(node, editorDiv, onPreviewUpdate);
+      break;
+    case 20:
+      renderCoordEditor(node, editorDiv, onPreviewUpdate, ['vX', 'vY', 'vZ']);
+      break;
+    case 24:
+      renderScalarEditor(node, editorDiv, onPreviewUpdate);
+      break;
+    default:
+      if (node.type === 'array' || node.type === 'dict') {
+        renderJSONEditor(node, editorDiv, onPreviewUpdate);
+      } else {
+        renderScalarEditor(node, editorDiv, onPreviewUpdate);
+      }
+  }
+}
+
+// ==================== MAIN UI ====================
+
+let currentFile = null;
+let currentNode = null;
+
+function loadFile(file) {
+  currentFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const bytes = new Uint8Array(e.target.result);
+
+    // Save backup
+    try {
+      const b64 = bytesToBase64(bytes);
+      const key = 'babysave:' + file.name;
+      localStorage.setItem(key, JSON.stringify({
+        filename: file.name,
+        size: file.size,
+        savedAt: new Date().toISOString(),
+        data: b64
+      }));
+      document.getElementById('backup-notice').textContent = '✓ Original backed up to browser storage';
+    } catch(ex) {
+      document.getElementById('backup-notice').textContent = '⚠ Could not save backup (storage full?)';
+    }
+
+    // Parse
+    try {
+      const state = { pos: 0 };
+      currentNode = readItem(bytes, state);
+    } catch(err) {
+      showStatus('Parse error: ' + err.message, 'error');
+      return;
+    }
+
+    document.getElementById('file-name-display').textContent = file.name;
+    document.getElementById('file-meta-display').textContent =
+      `${file.size.toLocaleString()} bytes · modified ${new Date(file.lastModified).toLocaleString()}`;
+
+    renderEditor();
+    document.getElementById('drop-zone').style.display = 'none';
+    document.getElementById('editor').style.display = 'block';
+    renderBackupsList();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderEditor() {
+  const container = document.getElementById('fields-container');
+  container.innerHTML = '';
+
+  const items = currentNode?.type === 'array' ? currentNode.items : [currentNode];
+
+  items.forEach((item, index) => {
+    if (!item) return;
+    const meta = FIELDS[index] || { label: `Field ${index}`, desc: '' };
+
+    const section = document.createElement('div');
+    section.className = 'field-section';
+    section.dataset.index = index;
+
+    const header = document.createElement('div');
+    header.className = 'field-header';
+
+    const idxEl = document.createElement('span');
+    idxEl.className = 'field-index';
+    idxEl.textContent = `[${index}]`;
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'field-label';
+    labelEl.textContent = meta.label;
+
+    const previewEl = document.createElement('span');
+    previewEl.className = 'field-preview';
+    previewEl.textContent = nodePreview(item);
+
+    const toggleEl = document.createElement('span');
+    toggleEl.className = 'field-toggle';
+    toggleEl.textContent = '▶';
+
+    header.appendChild(idxEl);
+    header.appendChild(labelEl);
+    header.appendChild(previewEl);
+    header.appendChild(toggleEl);
+
+    const body = document.createElement('div');
+    body.className = 'field-body';
+
+    if (meta.desc) {
+      const desc = document.createElement('div');
+      desc.className = 'field-desc';
+      desc.textContent = meta.desc;
+      body.appendChild(desc);
+    }
+
+    const editorDiv = document.createElement('div');
+    body.appendChild(editorDiv);
+
+    const onUpdate = () => { previewEl.textContent = nodePreview(item); };
+    const isKnown = FIELDS[index] && !FIELDS[index].label.startsWith('Unknown');
+    let rendered = false;
+    if (isKnown) {
+      body.classList.add('open');
+      toggleEl.textContent = '▼';
+      rendered = true;
+      renderFieldNode(item, index, editorDiv, onUpdate);
+    }
+    header.onclick = () => {
+      const open = body.classList.toggle('open');
+      toggleEl.textContent = open ? '▼' : '▶';
+      if (open && !rendered) {
+        rendered = true;
+        renderFieldNode(item, index, editorDiv, onUpdate);
+      }
+    };
+
+    section.appendChild(header);
+    section.appendChild(body);
+    container.appendChild(section);
+  });
+}
+
+function downloadSave() {
+  if (!currentNode) return;
+  try {
+    const bytes = encodeNode(currentNode);
+    const blob = new Blob([bytes], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = currentFile ? currentFile.name : 'save.sav';
+    a.click();
+    URL.revokeObjectURL(url);
+    showStatus('Downloaded', 'success');
+  } catch(err) {
+    showStatus('Encode error: ' + err.message, 'error');
+  }
+}
+
+function loadNewFile() {
+  document.getElementById('drop-zone').style.display = '';
+  document.getElementById('editor').style.display = 'none';
+  currentFile = null;
+  currentNode = null;
+}
+
+function expandAll() {
+  document.querySelectorAll('.field-section').forEach(section => {
+    const body = section.querySelector('.field-body');
+    const header = section.querySelector('.field-header');
+    const toggle = section.querySelector('.field-toggle');
+    const index = parseInt(section.dataset.index);
+    const editorDiv = body.lastElementChild;
+    const item = currentNode?.type === 'array' ? currentNode.items[index] : currentNode;
+    if (!body.classList.contains('open') && item) {
+      const previewEl = header.querySelector('.field-preview');
+      renderFieldNode(item, index, editorDiv, () => { if(previewEl) previewEl.textContent = nodePreview(item); });
+    }
+    body.classList.add('open');
+    if (toggle) toggle.textContent = '▼';
+  });
+}
+
+function collapseAll() {
+  document.querySelectorAll('.field-body.open').forEach(body => {
+    body.classList.remove('open');
+    const toggle = body.previousSibling?.querySelector('.field-toggle');
+    if (toggle) toggle.textContent = '▶';
+  });
+}
+
+// ==================== BACKUPS ====================
+
+function renderBackupsList() {
+  const section = document.getElementById('backups-section');
+  const list = document.getElementById('backups-list');
+  list.innerHTML = '';
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith('babysave:')) keys.push(k);
+  }
+  section.style.display = keys.length ? '' : 'none';
+  if (keys.length === 0) {
+    list.textContent = 'No backups saved yet.';
+    return;
+  }
+  for (const k of keys) {
+    try {
+      const backup = JSON.parse(localStorage.getItem(k));
+      const item = document.createElement('div');
+      item.className = 'backup-item';
+
+      const info = document.createElement('div');
+      info.className = 'backup-info';
+      info.innerHTML = `<div class="backup-filename">${escHtml(backup.filename)}</div>` +
+        `<div class="backup-meta">${(backup.size/1024).toFixed(1)} KB · backed up ${new Date(backup.savedAt).toLocaleString()}</div>`;
+
+      const restoreBtn = document.createElement('button');
+      restoreBtn.className = 'btn btn-secondary';
+      restoreBtn.textContent = 'Restore';
+      restoreBtn.title = 'Load this backup into the editor (does not overwrite your files)';
+      restoreBtn.onclick = () => restoreBackup(k);
+
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'btn btn-secondary';
+      dlBtn.textContent = 'Download';
+      dlBtn.title = 'Download the original backup file';
+      dlBtn.onclick = () => downloadBackup(k);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-danger';
+      delBtn.textContent = 'Delete';
+      delBtn.onclick = () => { localStorage.removeItem(k); renderBackupsList(); };
+
+      item.appendChild(info);
+      item.appendChild(restoreBtn);
+      item.appendChild(dlBtn);
+      item.appendChild(delBtn);
+      list.appendChild(item);
+    } catch(e) {}
+  }
+}
+
+function restoreBackup(key) {
+  try {
+    const backup = JSON.parse(localStorage.getItem(key));
+    const bytes = base64ToBytes(backup.data);
+    const state = { pos: 0 };
+    currentNode = readItem(bytes, state);
+    currentFile = {
+      name: backup.filename,
+      size: bytes.length,
+      lastModified: Date.parse(backup.savedAt) || Date.now()
+    };
+    document.getElementById('file-name-display').textContent = currentFile.name;
+    document.getElementById('file-meta-display').textContent =
+      `${currentFile.size.toLocaleString()} bytes · restored from browser backup`;
+    document.getElementById('backup-notice').textContent = '';
+    renderEditor();
+    document.getElementById('drop-zone').style.display = 'none';
+    document.getElementById('editor').style.display = 'block';
+    showStatus('Backup loaded into editor', 'success');
+  } catch(e) {
+    showStatus('Restore error: ' + e.message, 'error');
+  }
+}
+
+function downloadBackup(key) {
+  try {
+    const backup = JSON.parse(localStorage.getItem(key));
+    const bytes = base64ToBytes(backup.data);
+    const blob = new Blob([bytes], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'original_' + backup.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    showStatus('Download error: ' + e.message, 'error');
+  }
+}
+
+function toggleBackups() {
+  const body = document.getElementById('backups-body');
+  const toggle = document.getElementById('backups-toggle');
+  body.classList.toggle('open');
+  toggle.textContent = body.classList.contains('open') ? '▼' : '▶';
+}
+
+// ==================== UTILITIES ====================
+
+function bytesToBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+
+function base64ToBytes(b64) {
+  const s = atob(b64);
+  const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+let statusTimer = null;
+function showStatus(msg, type) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = type;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { el.className = ''; }, 3000);
+}
+
+// ==================== DRAG & DROP / FILE INPUT ====================
+
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) { loadFile(file); fileInput.value = ''; }
+});
+renderBackupsList();
+</script>
+<script>(function(){var s=document.createElement('script');s.src='babysteps.js';s.onerror=function(){};document.body.appendChild(s);})();</script>
+</body>
+</html>
